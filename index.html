@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DAYS-LEFT</title>
+<style>
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "ヒラギノ角ゴ ProN", "Meiryo", sans-serif;
+    background: rgba(30, 30, 30, 0.85);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    backdrop-filter: blur(8px);
+  }
+
+  h1 {
+    margin-top: 20px;
+    font-size: 2rem;
+    letter-spacing: 2px;
+  }
+
+  #countdowns {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 15px;
+    margin: 20px;
+  }
+
+  .countdown {
+    background: rgba(0, 0, 0, 0.4);
+    border-radius: 15px;
+    padding: 20px;
+    min-width: 200px;
+    text-align: center;
+    box-shadow: 0 0 10px rgba(255,255,255,0.2);
+    position: relative;
+    transition: background 0.3s;
+  }
+
+  .countdown img {
+    width: 50px;
+    height: 50px;
+    object-fit: cover;
+    margin-bottom: 10px;
+    border-radius: 10px;
+  }
+
+  .countdown-title {
+    font-size: 1.2rem;
+    margin-bottom: 5px;
+  }
+
+  .countdown-days {
+    font-size: 2rem;
+    font-weight: bold;
+  }
+
+  button {
+    cursor: pointer;
+    border: none;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #444;
+    color: #fff;
+  }
+
+  #add-btn, #settings-btn {
+    position: fixed;
+    bottom: 15px;
+    font-size: 0.9rem;
+  }
+
+  #add-btn {
+    left: 15px;
+  }
+
+  #settings-btn {
+    right: 15px;
+  }
+
+  #form-container, #settings-container {
+    display: none;
+    position: fixed;
+    bottom: 60px;
+    background: rgba(20, 20, 20, 0.9);
+    padding: 15px;
+    border-radius: 10px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.5);
+    width: 90%;
+    max-width: 400px;
+  }
+
+  input, select {
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 5px;
+    border-radius: 6px;
+    border: 1px solid #777;
+    background: #222;
+    color: #fff;
+  }
+
+  /* スキンテーマ */
+  body.skin1 { background: rgba(30,30,30,0.85); color: #fff; }
+  body.skin2 { background: rgba(10,30,60,0.85); color: #cceeff; }
+  body.skin3 { background: rgba(255,255,255,0.8); color: #222; }
+
+  @media (max-width: 600px) {
+    .countdown {
+      min-width: 140px;
+      padding: 10px;
+    }
+    h1 { font-size: 1.5rem; }
+  }
+</style>
+</head>
+<body class="skin1">
+  <h1>DAYS-LEFT</h1>
+
+  <div id="countdowns"></div>
+
+  <button id="add-btn">＋追加</button>
+  <button id="settings-btn">⚙設定</button>
+
+  <div id="form-container">
+    <h3>カウントダウン追加 / 編集</h3>
+    <input type="text" id="title" placeholder="タイトル">
+    <input type="date" id="date">
+    <input type="file" id="icon" accept="image/*">
+    <button id="save-btn">保存</button>
+  </div>
+
+  <div id="settings-container">
+    <h3>設定</h3>
+    <label>スキン変更：</label>
+    <select id="skin-select">
+      <option value="skin1">スキン1（ダーク）</option>
+      <option value="skin2">スキン2（ブルー）</option>
+      <option value="skin3">スキン3（ライト）</option>
+    </select>
+    <button id="close-settings">閉じる</button>
+  </div>
+
+<script>
+  const countdownsEl = document.getElementById("countdowns");
+  const addBtn = document.getElementById("add-btn");
+  const formContainer = document.getElementById("form-container");
+  const saveBtn = document.getElementById("save-btn");
+  const settingsBtn = document.getElementById("settings-btn");
+  const settingsContainer = document.getElementById("settings-container");
+  const skinSelect = document.getElementById("skin-select");
+  const closeSettings = document.getElementById("close-settings");
+
+  let editingIndex = null;
+  let countdowns = JSON.parse(localStorage.getItem("countdowns") || "[]");
+
+  function renderCountdowns() {
+    countdownsEl.innerHTML = "";
+    countdowns.forEach((item, index) => {
+      const div = document.createElement("div");
+      div.className = "countdown";
+
+      const img = document.createElement("img");
+      img.src = item.icon || "https://via.placeholder.com/50?text=📅";
+
+      const title = document.createElement("div");
+      title.className = "countdown-title";
+      title.textContent = item.title;
+
+      const days = document.createElement("div");
+      days.className = "countdown-days";
+      const diff = Math.ceil((new Date(item.date) - new Date()) / (1000 * 60 * 60 * 24));
+      days.textContent = diff >= 0 ? `${diff} 日` : "終了";
+
+      const editBtn = document.createElement("button");
+      editBtn.textContent = "編集";
+      editBtn.onclick = () => openEditForm(index);
+
+      const delBtn = document.createElement("button");
+      delBtn.textContent = "削除";
+      delBtn.onclick = () => { countdowns.splice(index, 1); saveCountdowns(); renderCountdowns(); };
+
+      div.appendChild(img);
+      div.appendChild(title);
+      div.appendChild(days);
+      div.appendChild(editBtn);
+      div.appendChild(delBtn);
+      countdownsEl.appendChild(div);
+    });
+  }
+
+  function openEditForm(index) {
+    const item = countdowns[index];
+    document.getElementById("title").value = item.title;
+    document.getElementById("date").value = item.date;
+    editingIndex = index;
+    formContainer.style.display = "block";
+  }
+
+  function saveCountdowns() {
+    localStorage.setItem("countdowns", JSON.stringify(countdowns));
+  }
+
+  addBtn.onclick = () => {
+    editingIndex = null;
+    document.getElementById("title").value = "";
+    document.getElementById("date").value = "";
+    formContainer.style.display = "block";
+  };
+
+  saveBtn.onclick = () => {
+    const title = document.getElementById("title").value.trim();
+    const date = document.getElementById("date").value;
+    const iconInput = document.getElementById("icon");
+    if (!title || !date) return alert("タイトルと日付を入力してください");
+
+    if (iconInput.files.length > 0) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        saveCountdownData(title, date, e.target.result);
+      };
+      reader.readAsDataURL(iconInput.files[0]);
+    } else {
+      saveCountdownData(title, date, null);
+    }
+  };
+
+  function saveCountdownData(title, date, icon) {
+    if (editingIndex !== null) {
+      countdowns[editingIndex] = { title, date, icon: icon || countdowns[editingIndex].icon };
+    } else {
+      countdowns.push({ title, date, icon });
+    }
+    saveCountdowns();
+    formContainer.style.display = "none";
+    renderCountdowns();
+  }
+
+  // スキン設定
+  settingsBtn.onclick = () => {
+    settingsContainer.style.display = "block";
+  };
+
+  closeSettings.onclick = () => {
+    settingsContainer.style.display = "none";
+  };
+
+  skinSelect.onchange = (e) => {
+    document.body.className = e.target.value;
+    localStorage.setItem("skin", e.target.value);
+  };
+
+  // ロード時のスキン適用
+  const savedSkin = localStorage.getItem("skin");
+  if (savedSkin) {
+    document.body.className = savedSkin;
+    skinSelect.value = savedSkin;
+  }
+
+  renderCountdowns();
+  setInterval(renderCountdowns, 60000); // 毎分更新
+</script>
+</body>
+</html>
